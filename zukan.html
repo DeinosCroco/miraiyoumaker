@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ミライユメ図鑑 - パズル☆ミライユメイカー</title>
+<style>
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Meiryo", sans-serif;
+    text-align: center;
+    background: linear-gradient(135deg, #ffeef8 0%, #f3e8ff 50%, #e0f2fe 100%);
+    color: #6b5b7b;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  h1 {
+    color: #ff7eb9;
+    text-shadow: 2px 2px 0px #ffffff, 0 0 12px rgba(255, 126, 185, 0.4);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    font-size: 26px;
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin: 15px auto 20px;
+  }
+
+  .back-link {
+    display: inline-block;
+    text-decoration: none;
+    padding: 10px 24px;
+    font-size: 15px;
+    font-weight: bold;
+    background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 50%, #c4b5fd 100%);
+    color: #ffffff;
+    text-shadow: 1px 1px 2px rgba(168, 85, 247, 0.4);
+    border: 3px solid #ffffff;
+    border-radius: 30px;
+    box-shadow: 0 4px 12px rgba(244, 114, 182, 0.4);
+    transition: transform 0.15s;
+  }
+  .back-link:hover { transform: scale(1.06); }
+
+  .progress-box {
+    background: rgba(255, 255, 255, 0.9);
+    border: 3px solid #f5d0fe;
+    border-radius: 30px;
+    padding: 8px 22px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #db2777;
+  }
+
+  .dex-container {
+    max-width: 660px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .dex-row {
+    background: rgba(255, 255, 255, 0.85);
+    border: 3px solid #f5d0fe;
+    border-radius: 20px;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 4px 12px rgba(216, 180, 254, 0.25);
+  }
+
+  .dex-info {
+    text-align: left;
+    min-width: 120px;
+  }
+  .dex-name {
+    font-weight: bold;
+    font-size: 16px;
+    color: #7e22ce;
+  }
+  .dex-meta {
+    font-size: 12px;
+    color: #9333ea;
+    margin-top: 4px;
+  }
+
+  .dex-stages {
+    display: flex;
+    gap: 10px;
+  }
+
+  .dex-card {
+    width: 80px;
+    height: 84px;
+    border-radius: 14px;
+    border: 2px solid #ddd6fe;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    box-sizing: border-box;
+  }
+  .dex-card.unlocked {
+    border-color: #f472b6;
+    background: #fff1f2;
+  }
+  .dex-card.locked {
+    background: #f3f4f6;
+    border-style: dashed;
+    color: #9ca3af;
+  }
+  .dex-card img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+  }
+  .dex-card.locked img {
+    filter: brightness(0) opacity(0.18);
+  }
+  .dex-card-label {
+    font-size: 11px;
+    font-weight: bold;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<h1>📖 ミライユメ図鑑 📖</h1>
+
+<div class="top-bar">
+  <a href="index.html" class="back-link">← パズルに戻る</a>
+  <div class="progress-box">✨ 発見数: <span id="dex-progress">0</span> / 30</div>
+</div>
+
+<div id="dex-list" class="dex-container"></div>
+
+<script>
+const MAX_LEVEL = 3;
+const STORAGE_KEY = 'mirai_yumemaker_save_v1';
+
+// ゲーム本編と同じアイテム定義（名前や説明文を書き換える場合はここも合わせてください）
+const ITEM_TYPES = [
+  { name: '種類1',  rarity: '★★★ 超激レア', images: ['', 'images/item0_lv1.png', 'images/item0_lv2.png', 'images/item0_lv3.png'], reward: 300 },
+  { name: '種類2',  rarity: '★★☆ レア',     images: ['', 'images/item1_lv1.png', 'images/item1_lv2.png', 'images/item1_lv3.png'], reward: 190 },
+  { name: '種類3',  rarity: '★★☆ レア',     images: ['', 'images/item2_lv1.png', 'images/item2_lv2.png', 'images/item2_lv3.png'], reward: 180 },
+  { name: '種類4',  rarity: '★☆☆ ノーマル', images: ['', 'images/item3_lv1.png', 'images/item3_lv2.png', 'images/item3_lv3.png'], reward: 160 },
+  { name: '種類5',  rarity: '★☆☆ ノーマル', images: ['', 'images/item4_lv1.png', 'images/item4_lv2.png', 'images/item4_lv3.png'], reward: 150 },
+  { name: '種類6',  rarity: '★☆☆ ノーマル', images: ['', 'images/item5_lv1.png', 'images/item5_lv2.png', 'images/item5_lv3.png'], reward: 140 },
+  { name: '種類7',  rarity: '★☆☆ ノーマル', images: ['', 'images/item6_lv1.png', 'images/item6_lv2.png', 'images/item6_lv3.png'], reward: 130 },
+  { name: '種類8',  rarity: '★★☆ レア',     images: ['', 'images/item7_lv1.png', 'images/item7_lv2.png', 'images/item7_lv3.png'], reward: 170 },
+  { name: '種類9',  rarity: '★★★ 激レア',   images: ['', 'images/item8_lv1.png', 'images/item8_lv2.png', 'images/item8_lv3.png'], reward: 200 },
+  { name: '種類10', rarity: '★☆☆ ノーマル', images: ['', 'images/item9_lv1.png', 'images/item9_lv2.png', 'images/item9_lv3.png'], reward: 110 }
+];
+
+// ゲーム本編が保存した図鑑データを読み込む
+function loadDiscovered() {
+  const defaultData = Array.from({ length: ITEM_TYPES.length }, () => [false, false, false, false]);
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return defaultData;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed.discovered) && parsed.discovered.length === ITEM_TYPES.length) {
+      return parsed.discovered;
+    }
+  } catch (e) {}
+  return defaultData;
+}
+
+function renderDex() {
+  const discovered = loadDiscovered();
+  let count = 0;
+
+  const list = document.getElementById('dex-list');
+  list.innerHTML = '';
+
+  ITEM_TYPES.forEach((info, typeIndex) => {
+    const row = document.createElement('div');
+    row.className = 'dex-row';
+
+    const infoBox = document.createElement('div');
+    infoBox.className = 'dex-info';
+    const isLv3Unlocked = discovered[typeIndex][MAX_LEVEL];
+    infoBox.innerHTML = `
+      <div class="dex-name">${info.name}</div>
+      <div class="dex-meta">${info.rarity}</div>
+      <div class="dex-meta">還元: ${isLv3Unlocked ? info.reward + ' MP' : '？？？'}</div>
+    `;
+
+    const stagesBox = document.createElement('div');
+    stagesBox.className = 'dex-stages';
+
+    for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+      const unlocked = discovered[typeIndex][lv];
+      if (unlocked) count++;
+
+      const card = document.createElement('div');
+      card.className = `dex-card ${unlocked ? 'unlocked' : 'locked'}`;
+
+      const img = document.createElement('img');
+      img.src = info.images[lv];
+      img.alt = `${info.name} Lv.${lv}`;
+      img.onerror = function() { this.style.display = 'none'; };
+
+      const label = document.createElement('span');
+      label.className = 'dex-card-label';
+      label.textContent = unlocked ? `Lv.${lv}` : '？？？';
+
+      card.appendChild(img);
+      card.appendChild(label);
+      stagesBox.appendChild(card);
+    }
+
+    row.appendChild(infoBox);
+    row.appendChild(stagesBox);
+    list.appendChild(row);
+  });
+
+  document.getElementById('dex-progress').textContent = count;
+}
+
+renderDex();
+</script>
+</body>
+</html>

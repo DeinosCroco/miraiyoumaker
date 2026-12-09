@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>パズル☆ミライユメイカー</title>
+<style>
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Meiryo", sans-serif;
+    text-align: center;
+    background: linear-gradient(135deg, #ffeef8 0%, #f3e8ff 50%, #e0f2fe 100%);
+    color: #6b5b7b;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  h1 {
+    color: #ff7eb9;
+    text-shadow: 2px 2px 0px #ffffff, 0 0 12px rgba(255, 126, 185, 0.4);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    font-size: 28px;
+  }
+
+  .header-info {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin: 15px auto;
+  }
+
+  .mp-box {
+    background: rgba(255, 255, 255, 0.9);
+    border: 3px solid #bae6fd;
+    border-radius: 30px;
+    padding: 8px 22px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #38bdf8;
+    box-shadow: 0 4px 10px rgba(186, 230, 253, 0.5);
+  }
+
+  .pray-btn {
+    padding: 10px 28px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 50%, #c4b5fd 100%);
+    color: #ffffff;
+    text-shadow: 1px 1px 2px rgba(168, 85, 247, 0.4);
+    border: 3px solid #ffffff;
+    border-radius: 30px;
+    box-shadow: 0 4px 12px rgba(244, 114, 182, 0.4);
+    transition: transform 0.15s;
+  }
+  .pray-btn:hover { transform: scale(1.06); }
+  .pray-btn:active { transform: scale(0.97); }
+
+  /* 図鑑ページへ移動するリンクボタン */
+  .dex-link {
+    display: inline-block;
+    text-decoration: none;
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: bold;
+    background: linear-gradient(135deg, #a7f3d0 0%, #bae6fd 100%);
+    color: #0f766e;
+    border: 3px solid #ffffff;
+    border-radius: 30px;
+    box-shadow: 0 4px 12px rgba(167, 243, 208, 0.5);
+    transition: transform 0.15s;
+  }
+  .dex-link:hover { transform: scale(1.06); }
+
+  #board {
+    display: inline-grid;
+    grid-template-columns: repeat(6, 75px);
+    grid-template-rows: repeat(6, 75px);
+    gap: 8px;
+    margin: 15px auto;
+    background: rgba(255, 255, 255, 0.75);
+    padding: 16px;
+    border-radius: 24px;
+    border: 3px solid #f5d0fe;
+    box-shadow: 0 8px 24px rgba(216, 180, 254, 0.35);
+  }
+
+  .cell {
+    background: #fdf4ff;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    border: 2px dashed #f0abfc;
+  }
+
+  .item {
+    width: 100%; height: 100%;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 6px rgba(192, 132, 252, 0.2);
+    border: 3px solid transparent;
+    box-sizing: border-box;
+    cursor: grab;
+    padding: 2px;
+  }
+
+  .item-img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .lv-text { font-size: 11px; font-weight: bold; margin-top: 2px; }
+
+  .lv1 { background: #ffffff; border-color: #ddd6fe; color: #8b5cf6; }
+  .lv2 { background: #fefce8; border-color: #fde047; color: #ca8a04; }
+  .lv3 {
+    background: linear-gradient(135deg, #ffe4e6 0%, #f3e8ff 100%);
+    border-color: #f472b6;
+    color: #db2777;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(244, 114, 182, 0.6);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<h1>☆ パズル☆ミライユメイカー ☆</h1>
+
+<div class="header-info">
+  <div class="mp-box">✨ MP: <span id="mp-count">0</span></div>
+  <button class="pray-btn" onclick="spawnItem()">🌟 祈る 🌟</button>
+  <a href="zukan.html" class="dex-link">📖 図鑑（<span id="dex-progress">0</span>/30）</a>
+</div>
+<p style="font-size: 13px; color: #867399;">※「祈る」で素材を生み出し、最大進化（Lv.3）をクリックするとMPを獲得できます♪</p>
+
+<div>
+  <div id="board"></div>
+</div>
+
+<script>
+const SIZE = 6;
+const MAX_LEVEL = 3;
+const STORAGE_KEY = 'mirai_yumemaker_save_v1';
+
+const ITEM_TYPES = [
+  { name: '種類1',  images: ['', 'images/item0_lv1.png', 'images/item0_lv2.png', 'images/item0_lv3.png'], reward: 300, weight: 2 },
+  { name: '種類2',  images: ['', 'images/item1_lv1.png', 'images/item1_lv2.png', 'images/item1_lv3.png'], reward: 190, weight: 7 },
+  { name: '種類3',  images: ['', 'images/item2_lv1.png', 'images/item2_lv2.png', 'images/item2_lv3.png'], reward: 180, weight: 9 },
+  { name: '種類4',  images: ['', 'images/item3_lv1.png', 'images/item3_lv2.png', 'images/item3_lv3.png'], reward: 160, weight: 12 },
+  { name: '種類5',  images: ['', 'images/item4_lv1.png', 'images/item4_lv2.png', 'images/item4_lv3.png'], reward: 150, weight: 13 },
+  { name: '種類6',  images: ['', 'images/item5_lv1.png', 'images/item5_lv2.png', 'images/item5_lv3.png'], reward: 140, weight: 14 },
+  { name: '種類7',  images: ['', 'images/item6_lv1.png', 'images/item6_lv2.png', 'images/item6_lv3.png'], reward: 130, weight: 15 },
+  { name: '種類8',  images: ['', 'images/item7_lv1.png', 'images/item7_lv2.png', 'images/item7_lv3.png'], reward: 170, weight: 10 },
+  { name: '種類9',  images: ['', 'images/item8_lv1.png', 'images/item8_lv2.png', 'images/item8_lv3.png'], reward: 200, weight: 5 },
+  { name: '種類10', images: ['', 'images/item9_lv1.png', 'images/item9_lv2.png', 'images/item9_lv3.png'], reward: 110, weight: 13 }
+];
+
+let grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+let dragFrom = null;
+let mp = 0;
+let discovered = Array.from({ length: ITEM_TYPES.length }, () => [false, false, false, false]);
+
+// セーブデータを保存する関数（図鑑ページとデータを共有）
+function saveGame() {
+  const saveData = {
+    mp: mp,
+    grid: grid,
+    discovered: discovered
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+}
+
+// セーブデータを読み込む関数
+function loadGame() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return false;
+  try {
+    const data = JSON.parse(raw);
+    if (typeof data.mp === 'number') mp = data.mp;
+    if (Array.isArray(data.grid) && data.grid.length === SIZE) grid = data.grid;
+    if (Array.isArray(data.discovered) && data.discovered.length === ITEM_TYPES.length) {
+      discovered = data.discovered;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function unlockDex(type, level) {
+  if (discovered[type] && !discovered[type][level]) {
+    discovered[type][level] = true;
+    saveGame();
+  }
+}
+
+function updateDexCount() {
+  let count = 0;
+  for (let t = 0; t < ITEM_TYPES.length; t++) {
+    for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+      if (discovered[t][lv]) count++;
+    }
+  }
+  document.getElementById('dex-progress').textContent = count;
+}
+
+function getWeightedRandomType() {
+  const totalWeight = ITEM_TYPES.reduce((sum, item) => sum + item.weight, 0);
+  let rand = Math.random() * totalWeight;
+  for (let i = 0; i < ITEM_TYPES.length; i++) {
+    if (rand < ITEM_TYPES[i].weight) return i;
+    rand -= ITEM_TYPES[i].weight;
+  }
+  return ITEM_TYPES.length - 1;
+}
+
+function render() {
+  document.getElementById('mp-count').textContent = mp;
+  updateDexCount();
+
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.ondragover = (e) => e.preventDefault();
+      cell.ondrop = () => handleDrop(r, c);
+
+      const data = grid[r][c];
+      if (data !== null) {
+        const itemInfo = ITEM_TYPES[data.type];
+        const item = document.createElement('div');
+        item.className = `item lv${data.level}`;
+        item.draggable = true;
+        item.ondragstart = () => { dragFrom = { r, c }; };
+
+        const imgSrc = itemInfo.images[data.level];
+        const labelText = (data.level === MAX_LEVEL) ? `+${itemInfo.reward} MP` : `Lv.${data.level}`;
+
+        if (data.level === MAX_LEVEL) {
+          item.title = `クリックで魔力還元（+${itemInfo.reward} MP）`;
+          item.onclick = () => convertToMp(r, c);
+        }
+
+        const img = document.createElement('img');
+        img.className = 'item-img';
+        img.src = imgSrc;
+        img.alt = itemInfo.name;
+        img.onerror = function() { this.style.display = 'none'; };
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'lv-text';
+        textSpan.textContent = labelText;
+
+        item.appendChild(img);
+        item.appendChild(textSpan);
+        cell.appendChild(item);
+      }
+      board.appendChild(cell);
+    }
+  }
+}
+
+function convertToMp(r, c) {
+  const data = grid[r][c];
+  if (!data || data.level !== MAX_LEVEL) return;
+  mp += ITEM_TYPES[data.type].reward;
+  grid[r][c] = null;
+  saveGame();
+  render();
+}
+
+function spawnItem() {
+  const emptyCells = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (grid[r][c] === null) emptyCells.push({ r, c });
+    }
+  }
+  if (emptyCells.length === 0) return alert('盤面がいっぱいです！Lv.3をクリックしてMPに変えましょう♪');
+
+  const target = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+  const randomType = getWeightedRandomType();
+  grid[target.r][target.c] = { type: randomType, level: 1 };
+
+  unlockDex(randomType, 1);
+  saveGame();
+  render();
+}
+
+function handleDrop(toR, toC) {
+  if (!dragFrom) return;
+  const { r: fromR, c: fromC } = dragFrom;
+  dragFrom = null;
+
+  if (fromR === toR && fromC === toC) return;
+
+  const fromItem = grid[fromR][fromC];
+  const toItem = grid[toR][toC];
+
+  if (toItem === null) {
+    grid[toR][toC] = fromItem;
+    grid[fromR][fromC] = null;
+  } else if (
+    fromItem.type === toItem.type &&
+    fromItem.level === toItem.level &&
+    fromItem.level < MAX_LEVEL
+  ) {
+    const nextLevel = fromItem.level + 1;
+    grid[toR][toC] = { type: fromItem.type, level: nextLevel };
+    grid[fromR][fromC] = null;
+    unlockDex(fromItem.type, nextLevel);
+  }
+  saveGame();
+  render();
+}
+
+// 初回起動時のみ6個配置し、2回目以降は前回の状態を復元
+if (!loadGame()) {
+  for (let i = 0; i < 6; i++) spawnItem();
+} else {
+  render();
+}
+</script>
+</body>
+</html>
